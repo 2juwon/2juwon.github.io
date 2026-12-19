@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>바코드 재고 스캔</title>
+<meta name="theme-color" content="#111111">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111,#f1f1ee);--sub:light-dark(#5d5d58,#a9a9a3);--plane:light-dark(#d8d8d4,#2b2b29);--line:light-dark(#c4c4bf,#3a3a37);--acc:#ffe600;--ok:#1fae5b;--dup:#ff8a00;--oth:#e5322d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border:0;border-radius:10px;padding:0 14px;background:var(--plane);font-weight:500;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select,input{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg);width:100%}
+.wrap{max-width:760px;margin:0 auto;padding:0 14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#111;color:#f1f1ee;padding:calc(env(safe-area-inset-top) + 10px) 0 12px}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:20px;line-height:1.1;margin:0;font-weight:700}
+.stats{display:flex;gap:14px;font-size:13px;color:#c9c9c4}
+.stats b{display:block;font-size:20px;color:#fff;line-height:1.1}
+.stats .d b{color:var(--acc)}
+.loc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;margin-top:12px}
+.loc select{background:#222;border-color:#444;color:#fff;font-weight:700}
+.loc button{background:var(--acc);color:#111;font-weight:700}
+.loclabel{font-size:12px;color:#a9a9a3;margin-top:10px}
+</style>
+<header>
+  <div class="wrap">
+    <h1>바코드 재고 스캔</h1>
+    <div class="stats">
+      <div><b id="stScan">0</b>스캔</div>
+      <div><b id="stUniq">0</b>품목</div>
+      <div class="d"><b id="stDup">0</b>중복</div>
+    </div>
+  </div>
+  <div class="wrap">
+    <div class="loclabel">현재 위치 (영역 · 렉)</div>
+    <div class="loc">
+      <select id="selArea" aria-label="영역"></select>
+      <select id="selRack" aria-label="렉"></select>
+      <button id="btnNext" type="button">다음 렉 ▶</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.cam{position:relative;background:#000;aspect-ratio:4/3;max-height:52vh;width:100%;overflow:hidden}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cam .guide{position:absolute;inset:18% 10%;border:2px dashed rgba(255,255,255,.35);border-radius:12px;pointer-events:none}
+.cam .idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#ddd;padding:20px;font-size:15px}
+.cam .idle b{display:block;color:#fff;font-size:18px;margin-bottom:6px}
+.toast{position:absolute;left:10px;right:10px;bottom:10px;padding:10px 12px;border-radius:10px;font-weight:700;color:#111;background:var(--ok);opacity:0;transform:translateY(8px);transition:.2s;font-size:15px;overflow-wrap:anywhere}
+.toast.on{opacity:1;transform:none}
+.toast.same{background:var(--dup)}.toast.other{background:var(--oth);color:#fff}.toast.warn{background:var(--acc)}
+.camloc{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.65);color:#fff;padding:4px 10px;border-radius:8px;font-weight:700;font-size:14px}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;padding:10px 0;align-items:center}
+.ctrl #btnCam{background:#111;color:#fff;flex:1 1 140px;font-weight:700}
+:root[data-theme=dark] .ctrl #btnCam{background:#f1f1ee;color:#111}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .ctrl #btnCam{background:#f1f1ee;color:#111}}
+.ctrl label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--sub);flex:1 1 160px}
+.ctrl input[type=range]{min-height:auto;border:0;padding:0;accent-color:#111}
+.manual{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding-bottom:12px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--sub);padding-bottom:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+</style>
+<section>
+  <div class="cam" id="cam">
+    <video id="video" playsinline muted></video>
+    <canvas id="overlay"></canvas>
+    <div class="guide"></div>
+    <div class="camloc" id="camLoc"></div>
+    <div class="idle" id="idle"><div><b>카메라 시작을 누르세요</b>박스에 비추고 천천히 훑으면 보이는 바코드가 자동으로 들어갑니다.</div></div>
+    <div class="toast" id="toast"></div>
+  </div>
+  <div class="wrap">
+    <div class="ctrl">
+      <button id="btnCam" type="button">카메라 시작</button>
+      <button id="btnTorch" type="button" hidden>플래시</button>
+      <button id="btnUndo" type="button">되돌리기</button>
+      <label id="zoomWrap" hidden>줌 <input id="zoom" type="range" min="1" max="1" step="0.1" value="1"></label>
+    </div>
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>새로 추가</span>
+      <span><i style="background:var(--dup)"></i>같은 렉 중복</span>
+      <span><i style="background:var(--oth)"></i>다른 위치에도 있음</span>
+    </div>
+    <form class="manual" id="manualForm">
+      <input id="manualCode" placeholder="안 읽히면 직접 입력" inputmode="numeric" autocomplete="off" aria-label="바코드 직접 입력">
+      <button type="submit">추가</button>
+    </form>
+  </div>
+</section>
+
+<style>
+.tabs{display:flex;gap:6px;border-bottom:2px solid var(--ink);overflow-x:auto}
+.tabs button{border-radius:10px 10px 0 0;background:transparent;color:var(--sub);flex:none}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs button span{font-size:13px;opacity:.8;margin-left:4px}
+.list{list-style:none;margin:0;padding:0}
+.grp{font-weight:700;font-size:14px;background:var(--plane);padding:6px 10px;margin-top:10px;border-radius:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+.row.hit{background:light-dark(#fffbcc,#3a3612)}
+.code{font-size:18px;font-weight:700;letter-spacing:.02em;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--sub)}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.bd{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px}
+.bd.same{background:var(--dup);color:#111}.bd.other{background:var(--oth);color:#fff}
+.qty{display:flex;align-items:center;gap:6px}
+.qty b{font-size:20px;min-width:2ch;text-align:center}
+.qty button{min-width:44px;padding:0}
+.empty{color:var(--sub);padding:24px 4px;text-align:center}
+</style>
+<section class="wrap" style="padding-top:8px">
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="rack" aria-selected="true">현재 렉<span id="cRack"></span></button>
+    <button type="button" role="tab" data-tab="all" aria-selected="false">전체<span id="cAll"></span></button>
+    <button type="button" role="tab" data-tab="dup" aria-selected="false">중복만<span id="cDup"></span></button>
+  </div>
+  <ul class="list" id="list"></ul>
+</section>
+
+<style>
+.tools{padding:18px 0 28px;display:grid;gap:10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns button{flex:1 1 140px}
+.btns .pri{background:var(--acc);color:#111;font-weight:700}
+details{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+summary{min-height:48px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.fg{display:grid;gap:6px;padding-bottom:14px}
+.fg small{color:var(--sub);font-size:13px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.danger{background:transparent;color:var(--oth);border:1px solid var(--oth)}
+dialog{border:0;border-radius:14px;padding:20px;max-width:340px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog .btns{margin-top:16px}
+</style>
+<section class="wrap tools">
+  <div class="btns">
+    <button class="pri" id="btnCsv" type="button">CSV 저장 (엑셀)</button>
+    <button id="btnCopy" type="button">표 복사</button>
+  </div>
+  <details>
+    <summary>영역 · 렉 관리</summary>
+    <div class="fg">
+      <label for="newArea">영역 추가</label>
+      <div class="two"><input id="newArea" placeholder="예: A동, 냉장, 2층"><button id="btnAddArea" type="button">추가</button></div>
+    </div>
+    <div class="fg">
+      <label for="newRack">현재 영역에 렉 추가</label>
+      <div class="two"><input id="newRack" placeholder="예: 7  또는  1-20  또는  R1-10"><button id="btnAddRack" type="button">추가</button></div>
+      <small>범위로 입력하면 한 번에 만들어집니다 (R1-10 → R1, R2 … R10).</small>
+    </div>
+    <div class="btns" style="padding-bottom:14px">
+      <button class="danger" id="btnDelRack" type="button">현재 렉 삭제</button>
+      <button class="danger" id="btnDelArea" type="button">현재 영역 삭제</button>
+    </div>
+  </details>
+  <details>
+    <summary>스캔 설정</summary>
+    <div class="fg">
+      <label for="optFmt">읽을 바코드 종류</label>
+      <select id="optFmt">
+        <option value="all">전부</option>
+        <option value="ean">상품 바코드 (EAN-13/8, UPC)</option>
+        <option value="code_128">물류 코드 (Code128)</option>
+        <option value="qr_code">QR 코드</option>
+        <option value="ean_13">EAN-13만</option>
+      </select>
+      <small>박스에 여러 종류가 섞여 있으면 필요한 것만 골라두세요.</small>
+    </div>
+    <div class="fg">
+      <label for="optDup">같은 렉에서 같은 바코드가 또 찍히면</label>
+      <select id="optDup">
+        <option value="add">수량 +1 하고 중복 표시</option>
+        <option value="ignore">추가하지 않고 알림만</option>
+      </select>
+    </div>
+    <div class="fg">
+      <label for="optCool">재인식 대기 시간 (초)</label>
+      <input id="optCool" type="number" min="1" max="30" step="1" value="3" inputmode="numeric">
+      <small>화면에 계속 보이는 바코드는 다시 안 찍히고, 화면에서 빠졌다가 이 시간 뒤에 다시 비추면 한 번 더 찍힙니다.</small>
+    </div>
+    <div class="fg">
+      <label for="optPattern">바코드 값 필터 (선택)</label>
+      <input id="optPattern" placeholder="예: 880 으로 시작 → ^880" autocomplete="off">
+      <small>정규식. 비워두면 모두 받습니다.</small>
+    </div>
+  </details>
+  <button class="danger" id="btnClear" type="button">스캔 기록 전체 삭제</button>
+</section>
+
+<dialog id="dlg">
+  <p id="dlgMsg"></p>
+  <div class="btns"><button id="dlgNo" type="button">취소</button><button id="dlgYes" type="button" class="danger">삭제</button></div>
+</dialog>
+
+<script type="module">
+{
+const $ = id => document.getElementById(id);
+const KEY = 'barcodeStock.v1';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FMT_LABEL = {ean_13:'EAN-13',ean_8:'EAN-8',upc_a:'UPC-A',upc_e:'UPC-E',code_128:'Code128',code_39:'Code39',code_93:'Code93',itf:'ITF',qr_code:'QR',data_matrix:'DataMatrix',codabar:'Codabar',pdf417:'PDF417',manual:'직접입력'};
+const FMT_SETS = {
+  all:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','code_93','itf','codabar','qr_code','data_matrix','pdf417'],
+  ean:['ean_13','ean_8','upc_a','upc_e'],
+  code_128:['code_128'], qr_code:['qr_code'], ean_13:['ean_13']
+};
+
+// ---------- 상태 ----------
+let S = {
+  areas:[{name:'A', racks:['1','2','3','4','5']}],
+  cur:{area:'A', rack:'1'},
+  scans:[],
+  opt:{fmt:'all', dup:'add', cool:3, pattern:''}
+};
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+let tab = 'rack', lastHitKey = '';
+
+// ---------- 위치 ----------
+const area = () => S.areas.find(a => a.name === S.cur.area);
+const locName = (a, r) => `${a} · ${r}`;
+const kOf = (a, r, c) => a + '\u0001' + r + '\u0001' + c;
+
+function renderLoc(){
+  if (!area()) S.cur.area = S.areas[0]?.name || '';
+  const A = area();
+  if (A && !A.racks.includes(S.cur.rack)) S.cur.rack = A.racks[0] || '';
+  $('selArea').innerHTML = S.areas.map(a => `<option ${a.name===S.cur.area?'selected':''}>${esc(a.name)}</option>`).join('') || '<option value="">영역 없음</option>';
+  $('selRack').innerHTML = (A?.racks || []).map(r => `<option ${r===S.cur.rack?'selected':''}>${esc(r)}</option>`).join('') || '<option value="">렉 없음</option>';
+  $('camLoc').textContent = S.cur.area && S.cur.rack ? locName(S.cur.area, S.cur.rack) : '위치 없음';
+}
+function setLoc(a, r){
+  S.cur = {area:a, rack:r}; lastSeen.clear(); save(); renderLoc(); render();
+}
+$('selArea').onchange = e => { const A = S.areas.find(a => a.name === e.target.value); setLoc(e.target.value, A?.racks[0] || ''); };
+$('selRack').onchange = e => setLoc(S.cur.area, e.target.value);
+$('btnNext').onclick = () => {
+  const A = area(); if (!A) return;
+  const i = A.racks.indexOf(S.cur.rack);
+  if (i < A.racks.length - 1) { setLoc(A.name, A.racks[i+1]); toast(`${locName(A.name, A.racks[i+1])} 로 이동`, 'warn'); }
+  else {
+    const ai = S.areas.indexOf(A), N = S.areas[ai+1];
+    if (N && N.racks.length) { setLoc(N.name, N.racks[0]); toast(`${locName(N.name, N.racks[0])} 로 이동`, 'warn'); }
+    else toast('마지막 렉입니다', 'warn');
+  }
+};
+$('btnAddArea').onclick = () => {
+  const n = $('newArea').value.trim(); if (!n) return;
+  if (S.areas.some(a => a.name === n)) return toast('이미 있는 영역입니다', 'warn');
+  S.areas.push({name:n, racks:['1']}); $('newArea').value=''; setLoc(n, '1'); toast(`영역 ${n} 추가 (렉 1 생성)`, 'warn');
+};
+$('btnAddRack').onclick = () => {
+  const A = area(); const v = $('newRack').value.trim(); if (!A || !v) return;
+  const m = v.match(/^(.*?)(\d+)\s*[-~]\s*(\d+)$/);
+  let list = [v];
+  if (m) {
+    const a = +m[2], b = +m[3];
+    if (b >= a && b - a < 500) { list = []; for (let i = a; i <= b; i++) list.push(m[1] + i); }
+  }
+  const add = list.filter(r => !A.racks.includes(r));
+  A.racks.push(...add); $('newRack').value='';
+  setLoc(A.name, add[0] || S.cur.rack); toast(`렉 ${add.length}개 추가`, 'warn');
+};
+$('btnDelRack').onclick = async () => {
+  const A = area(); if (!A || !S.cur.rack) return;
+  const n = S.scans.filter(s => s.area===A.name && s.rack===S.cur.rack).length;
+  if (!await ask(`${locName(A.name, S.cur.rack)} 렉을 삭제할까요?` + (n ? ` 이 렉의 스캔 ${n}건도 함께 지워집니다.` : ''))) return;
+  S.scans = S.scans.filter(s => !(s.area===A.name && s.rack===S.cur.rack));
+  A.racks = A.racks.filter(r => r !== S.cur.rack);
+  setLoc(A.name, A.racks[0] || '');
+};
+$('btnDelArea').onclick = async () => {
+  const A = area(); if (!A) return;
+  const n = S.scans.filter(s => s.area===A.name).length;
+  if (!await ask(`영역 ${A.name} 을(를) 삭제할까요?` + (n ? ` 스캔 ${n}건도 함께 지워집니다.` : ''))) return;
+  S.scans = S.scans.filter(s => s.area !== A.name);
+  S.areas = S.areas.filter(a => a !== A);
+  setLoc(S.areas[0]?.name || '', S.areas[0]?.racks[0] || '');
+};
+
+// ---------- 집계 ----------
+function aggregate(){
+  const m = new Map(), where = new Map();
+  for (const s of S.scans) {
+    const k = kOf(s.area, s.rack, s.code);
+    let g = m.get(k);
+    if (!g) { g = {k, area:s.area, rack:s.rack, code:s.code, fmt:s.fmt, n:0, first:s.t, last:s.t}; m.set(k, g); }
+    g.n++; g.last = s.t;
+    if (!where.has(s.code)) where.set(s.code, new Set());
+    where.get(s.code).add(locName(s.area, s.rack));
+  }
+  const rows = [...m.values()];
+  for (const g of rows) {
+    g.others = [...where.get(g.code)].filter(l => l !== locName(g.area, g.rack));
+    g.dup = g.n > 1 || g.others.length > 0;
+  }
+  return rows;
+}
+const ord = (a, b) => {
+  const ai = S.areas.findIndex(x => x.name === a.area), bi = S.areas.findIndex(x => x.name === b.area);
+  if (ai !== bi) return ai - bi;
+  const A = S.areas[ai]; const ri = A ? A.racks.indexOf(a.rack) - A.racks.indexOf(b.rack) : 0;
+  return ri || a.first - b.first;
+};
+
+function rowHtml(g){
+  const badges = [];
+  if (g.n > 1) badges.push(`<span class="bd same">같은 렉 중복 ×${g.n}</span>`);
+  if (g.others.length) badges.push(`<span class="bd other">다른 위치: ${esc(g.others.join(', '))}</span>`);
+  const t = new Date(g.last).toLocaleTimeString('ko-KR', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  return `<li class="row ${g.k===lastHitKey?'hit':''}">
+    <div><div class="code">${esc(g.code)}</div>
+    <div class="meta">${esc(FMT_LABEL[g.fmt] || g.fmt)} · ${t}</div>
+    ${badges.length ? `<div class="badges">${badges.join('')}</div>` : ''}</div>
+    <div class="qty"><button type="button" data-dec="${esc(g.k)}" aria-label="수량 하나 빼기">−</button><b>${g.n}</b></div>
+  </li>`;
+}
+
+function render(){
+  const rows = aggregate().sort(ord);
+  const here = rows.filter(g => g.area===S.cur.area && g.rack===S.cur.rack);
+  const dups = rows.filter(g => g.dup);
+  $('stScan').textContent = S.scans.length;
+  $('stUniq').textContent = new Set(S.scans.map(s => s.code)).size;
+  $('stDup').textContent = new Set(dups.map(g => g.code)).size;
+  $('cRack').textContent = here.length; $('cAll').textContent = rows.length; $('cDup').textContent = dups.length;
+
+  let show = tab==='rack' ? here.slice().sort((a,b) => b.last - a.last) : tab==='dup' ? dups : rows;
+  if (!show.length) {
+    $('list').innerHTML = `<li class="empty">${tab==='rack' ? `${esc(locName(S.cur.area, S.cur.rack))} 에 스캔한 바코드가 없습니다.` : tab==='dup' ? '중복된 바코드가 없습니다.' : '아직 스캔 기록이 없습니다.'}</li>`;
+    return;
+  }
+  if (tab === 'rack') { $('list').innerHTML = show.map(rowHtml).join(''); return; }
+  let html = '', cur = '';
+  for (const g of show) {
+    const l = locName(g.area, g.rack);
+    if (l !== cur) { html += `<li class="grp">${esc(l)}</li>`; cur = l; }
+    html += rowHtml(g);
+  }
+  $('list').innerHTML = html;
+}
+document.querySelector('.tabs').onclick = e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  tab = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  render();
+};
+$('list').onclick = e => {
+  const b = e.target.closest('[data-dec]'); if (!b) return;
+  const k = b.dataset.dec;
+  for (let i = S.scans.length - 1; i >= 0; i--) {
+    const s = S.scans[i];
+    if (kOf(s.area, s.rack, s.code) === k) { S.scans.splice(i, 1); break; }
+  }
+  save(); render();
+};
+$('btnUndo').onclick = () => {
+  const s = S.scans.pop(); if (!s) return toast('되돌릴 기록이 없습니다', 'warn');
+  save(); render(); toast(`취소: ${s.code} (${locName(s.area, s.rack)})`, 'warn');
+};
+$('btnClear').onclick = async () => {
+  if (!S.scans.length) return;
+  if (!await ask(`스캔 기록 ${S.scans.length}건을 모두 지울까요? 영역·렉 목록은 남습니다. 먼저 CSV로 저장해 두세요.`)) return;
+  S.scans = []; save(); render();
+};
+
+// ---------- 등록 ----------
+let patternRe = null;
+function setPattern(){ try { patternRe = S.opt.pattern ? new RegExp(S.opt.pattern) : null; } catch(e) { patternRe = null; } }
+setPattern();
+
+function register(code, fmt){
+  if (!S.cur.area || !S.cur.rack) { toast('먼저 영역과 렉을 만들어 주세요', 'warn'); return null; }
+  if (patternRe && !patternRe.test(code)) return null;
+  const here = S.scans.some(s => s.code===code && s.area===S.cur.area && s.rack===S.cur.rack);
+  const others = [...new Set(S.scans.filter(s => s.code===code && !(s.area===S.cur.area && s.rack===S.cur.rack)).map(s => locName(s.area, s.rack)))];
+  const st = here ? 'same' : others.length ? 'other' : 'new';
+  if (here && S.opt.dup === 'ignore') {
+    feedback('same'); toast(`이미 이 렉에 있음 · ${code}`, 'same'); return 'same';
+  }
+  S.scans.push({area:S.cur.area, rack:S.cur.rack, code, fmt, t:Date.now()});
+  lastHitKey = kOf(S.cur.area, S.cur.rack, code);
+  save(); render(); feedback(st);
+  if (st === 'new') toast(`추가 · ${code}`, 'new');
+  else if (st === 'same') toast(`같은 렉 중복 · ${code}`, 'same');
+  else toast(`다른 위치에도 있음 (${others.join(', ')}) · ${code}`, 'other');
+  return st;
+}
+$('manualForm').onsubmit = e => {
+  e.preventDefault();
+  const v = $('manualCode').value.trim(); if (!v) return;
+  register(v, 'manual'); $('manualCode').value = '';
+};
+
+// ---------- 피드백 ----------
+let ac = null, toastT = 0;
+function beep(freq, dur, at = 0){
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = freq; o.type = 'square';
+  const t = ac.currentTime + at;
+  g.gain.setValueAtTime(0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+function feedback(st){
+  try {
+    if (st === 'new') { beep(1400, .09); navigator.vibrate?.(40); }
+    else if (st === 'same') { beep(700, .08); beep(700, .08, .12); navigator.vibrate?.([40,60,40]); }
+    else { beep(420, .25); navigator.vibrate?.(200); }
+  } catch(e) {}
+}
+function toast(msg, cls = 'new'){
+  const t = $('toast'); t.textContent = msg; t.className = 'toast on ' + cls;
+  clearTimeout(toastT); toastT = setTimeout(() => t.className = 'toast ' + cls, 1800);
+}
+
+// ---------- 다이얼로그 ----------
+function ask(msg){
+  return new Promise(res => {
+    const d = $('dlg'); $('dlgMsg').textContent = msg;
+    const done = v => { d.close(); res(v); };
+    $('dlgYes').onclick = () => done(true); $('dlgNo').onclick = () => done(false);
+    d.oncancel = () => res(false);
+    if (d.showModal) d.showModal(); else res(window.confirm(msg));
+  });
+}
+
+// ---------- 내보내기 ----------
+function table(){
+  const rows = aggregate().sort(ord);
+  const head = ['영역','렉','바코드','종류','수량','중복','다른 위치','첫 스캔','마지막 스캔'];
+  const f = t => { const d = new Date(t), p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+  return [head, ...rows.map(g => [g.area, g.rack, g.code, FMT_LABEL[g.fmt] || g.fmt, g.n, g.n > 1 ? '같은 렉 중복' : g.others.length ? '다른 위치 중복' : '', g.others.join(' / '), f(g.first), f(g.last)])];
+}
+$('btnCsv').onclick = () => {
+  if (!S.scans.length) return toast('저장할 기록이 없습니다', 'warn');
+  // 바코드가 숫자로 바뀌지 않도록 ="..." 형태로 저장
+  const cell = (v, i) => i === 2 ? `"=""${String(v).replace(/"/g,'""""')}"""` : `"${String(v).replace(/"/g,'""')}"`;
+  const csv = '\ufeff' + table().map((r, ri) => r.map((v, i) => ri === 0 ? `"${v}"` : cell(v, i)).join(',')).join('\r\n');
+  const d = new Date(), p = n => String(n).padStart(2,'0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  a.download = `바코드재고_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+$('btnCopy').onclick = async () => {
+  if (!S.scans.length) return toast('복사할 기록이 없습니다', 'warn');
+  const tsv = table().map(r => r.join('\t')).join('\n');
+  try { await navigator.clipboard.writeText(tsv); toast('표를 복사했습니다. 엑셀에 붙여넣기 하세요', 'warn'); }
+  catch(e) { toast('복사가 막혔습니다. CSV 저장을 써 주세요', 'warn'); }
+};
+
+// ---------- 설정 ----------
+$('optFmt').value = S.opt.fmt; $('optDup').value = S.opt.dup; $('optCool').value = S.opt.cool; $('optPattern').value = S.opt.pattern;
+$('optFmt').onchange = e => { S.opt.fmt = e.target.value; save(); if (running) makeDetector(); };
+$('optDup').onchange = e => { S.opt.dup = e.target.value; save(); };
+$('optCool').onchange = e => { S.opt.cool = Math.max(1, Math.min(30, +e.target.value || 3)); e.target.value = S.opt.cool; save(); };
+$('optPattern').onchange = e => { S.opt.pattern = e.target.value.trim(); setPattern(); save(); if (S.opt.pattern && !patternRe) toast('필터 형식이 잘못되어 꺼둡니다', 'warn'); };
+
+// ---------- 카메라 / 인식 ----------
+const video = $('video'), cv = $('overlay'), cx = cv.getContext('2d');
+let stream = null, track = null, running = false, busy = false, detector = null, Detector = null, torchOn = false;
+const lastSeen = new Map();   // code -> 마지막으로 화면에 보인 시각
+const flash = new Map();      // code -> {st, until}
+
+async function loadDetector(){
+  if (Detector) return Detector;
+  if ('BarcodeDetector' in window) {
+    try {
+      const f = await window.BarcodeDetector.getSupportedFormats();
+      if (f && f.length) { Detector = window.BarcodeDetector; Detector._fmts = f; return Detector; }
+    } catch(e) {}
+  }
+  $('idle').innerHTML = '<div><b>스캔 엔진 불러오는 중…</b>처음 한 번만 조금 걸립니다.</div>';
+  const m = await import('https://cdn.jsdelivr.net/npm/barcode-detector@3.2.6/dist/es/ponyfill.js/+esm');
+  Detector = m.BarcodeDetector;
+  try { Detector._fmts = await Detector.getSupportedFormats(); } catch(e) { Detector._fmts = FMT_SETS.all; }
+  return Detector;
+}
+function makeDetector(){
+  const want = FMT_SETS[S.opt.fmt] || FMT_SETS.all;
+  const fmts = want.filter(f => (Detector._fmts || want).includes(f));
+  detector = new Detector({formats: fmts.length ? fmts : undefined});
+}
+
+async function start(){
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+    $('idle').innerHTML = '<div><b>카메라를 쓸 수 없는 주소입니다</b>https:// 주소(예: GitHub Pages)에서 열어 주세요.</div>';
+    return;
+  }
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch(e) {}
+  $('btnCam').disabled = true;
+  try {
+    await loadDetector(); makeDetector();
+    stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080}}});
+    video.srcObject = stream; await video.play();
+    track = stream.getVideoTracks()[0];
+    const caps = track.getCapabilities?.() || {};
+    try { if (caps.focusMode?.includes('continuous')) await track.applyConstraints({advanced:[{focusMode:'continuous'}]}); } catch(e) {}
+    $('btnTorch').hidden = !caps.torch;
+    if (caps.zoom) {
+      const z = $('zoom'); z.min = caps.zoom.min; z.max = Math.min(caps.zoom.max, 5); z.step = caps.zoom.step || 0.1;
+      z.value = Math.min(Math.max(1.5, caps.zoom.min), z.max); $('zoomWrap').hidden = false; setZoom();
+    }
+    running = true; $('idle').hidden = true; $('btnCam').textContent = '카메라 정지';
+    loop();
+  } catch(e) {
+    $('idle').hidden = false;
+    $('idle').innerHTML = `<div><b>카메라를 열지 못했습니다</b>${esc(e.name === 'NotAllowedError' ? '브라우저 설정에서 카메라 권한을 허용해 주세요.' : (e.message || e.name || '알 수 없는 오류'))}</div>`;
+    stop();
+  } finally { $('btnCam').disabled = false; }
+}
+function stop(){
+  running = false; torchOn = false;
+  stream?.getTracks().forEach(t => t.stop()); stream = null; track = null;
+  video.srcObject = null; $('btnCam').textContent = '카메라 시작';
+  $('btnTorch').hidden = true; $('zoomWrap').hidden = true;
+  cx.clearRect(0, 0, cv.width, cv.height);
+  if ($('idle').hidden) { $('idle').hidden = false; $('idle').innerHTML = '<div><b>카메라가 꺼져 있습니다</b>다시 시작하면 이어서 기록됩니다.</div>'; }
+}
+$('btnCam').onclick = () => running ? stop() : start();
+$('btnTorch').onclick = async () => {
+  try { torchOn = !torchOn; await track.applyConstraints({advanced:[{torch:torchOn}]}); $('btnTorch').textContent = torchOn ? '플래시 끄기' : '플래시'; } catch(e) { toast('플래시를 켤 수 없습니다', 'warn'); }
+};
+async function setZoom(){ try { await track?.applyConstraints({advanced:[{zoom:+$('zoom').value}]}); } catch(e) {} }
+$('zoom').oninput = setZoom;
+document.addEventListener('visibilitychange', () => { if (document.hidden && running) stop(); });
+
+async function loop(){
+  if (!running) return;
+  if (video.readyState >= 2 && !busy) {
+    busy = true;
+    try { handle(await detector.detect(video)); } catch(e) {}
+    busy = false;
+  }
+  setTimeout(loop, 100);
+}
+
+function handle(found){
+  const now = Date.now(), cool = S.opt.cool * 1000;
+  for (const b of found) {
+    const code = (b.rawValue || '').trim(); if (!code) continue;
+    if (patternRe && !patternRe.test(code)) { b._skip = true; continue; }
+    if (now - (lastSeen.get(code) || 0) > cool) {
+      const st = register(code, b.format);
+      if (st) flash.set(code, {st, until: now + 1500});
+    }
+    lastSeen.set(code, now);
+  }
+  draw(found, now);
+}
+
+function draw(found, now){
+  const w = cv.clientWidth, h = cv.clientHeight, dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(w*dpr) || cv.height !== Math.round(h*dpr)) { cv.width = Math.round(w*dpr); cv.height = Math.round(h*dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, w, h);
+  const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
+  const sc = Math.max(w / vw, h / vh), ox = (w - vw * sc) / 2, oy = (h - vh * sc) / 2;
+  const col = {new:'#1fae5b', same:'#ff8a00', other:'#e5322d'};
+  cx.lineWidth = 4; cx.font = '700 14px "Hanken Grotesk", sans-serif';
+  for (const b of found) {
+    const f = flash.get((b.rawValue || '').trim());
+    const c = b._skip ? 'rgba(255,255,255,.35)' : f && f.until > now ? col[f.st] : '#ffe600';
+    const pts = b.cornerPoints?.length ? b.cornerPoints : [
+      {x:b.boundingBox.x, y:b.boundingBox.y}, {x:b.boundingBox.x + b.boundingBox.width, y:b.boundingBox.y},
+      {x:b.boundingBox.x + b.boundingBox.width, y:b.boundingBox.y + b.boundingBox.height}, {x:b.boundingBox.x, y:b.boundingBox.y + b.boundingBox.height}];
+    cx.strokeStyle = c; cx.beginPath();
+    pts.forEach((p, i) => { const x = p.x * sc + ox, y = p.y * sc + oy; i ? cx.lineTo(x, y) : cx.moveTo(x, y); });
+    cx.closePath(); cx.stroke();
+    if (!b._skip) {
+      const x = pts[0].x * sc + ox, y = Math.max(16, pts[0].y * sc + oy - 6), txt = b.rawValue;
+      const tw = cx.measureText(txt).width;
+      cx.fillStyle = c; cx.fillRect(x - 2, y - 15, tw + 8, 20);
+      cx.fillStyle = c === col.other ? '#fff' : '#111'; cx.fillText(txt, x + 2, y);
+    }
+  }
+}
+
+renderLoc(); render();
+}
+</script>
+</body>
+</html>
