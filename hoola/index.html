@@ -190,7 +190,7 @@ dialog h2{margin:0 0 6px;font-size:28px}dialog h3{margin:16px 0 2px;font-size:17
 <h3>팁</h3>
 <ul><li>위쪽 ‘팁’ 단추로 켜고 꺼요. 컴퓨터가 ‘느긋해요’일 때는 처음부터 켜져 있어요. 추천 카드는 파란 테두리로 보이고, 내 손패와 공개된 카드만 보고 알려 줘요.</li></ul>
 <h3>칩 계산</h3>
-<ul><li>A는 1점, J·Q·K는 11·12·13점, 나머지는 숫자 그대로예요.</li><li>진 사람 중 점수가 낮은 순서로 판돈의 1배, 2배, 3배, 4배를 이긴 사람에게 내요. 동점이면 둘 다 높은 쪽으로 내요.</li><li>등록을 한 번도 못 했으면 두 배, 손에 7이 남으면 한 장마다 두 배예요.</li><li>더미가 떨어지면 손패 합이 가장 낮은 사람이 이겨요.</li><li>두 배가 겹쳐도 한 사람이 한 판에 내는 칩은 판돈의 20배까지예요.</li><li>누군가 칩이 바닥나면 게임이 끝나요.</li></ul>
+<ul><li>A는 1점, J·Q·K는 11·12·13점, 나머지는 숫자 그대로예요.</li><li>진 사람 중 점수가 낮은 순서로 판돈의 1배, 2배, 3배, 4배를 이긴 사람에게 내요. 동점이면 둘 다 높은 쪽으로 내요.</li><li>등록을 한 번도 못 했으면 두 배, 손에 7이 남으면 한 장마다 두 배예요.</li><li>더미가 떨어지면 손패 합이 가장 낮은 사람이 이겨요.</li><li>두 배가 겹쳐도 한 사람이 한 판에 내는 칩은 판돈의 20배까지예요.</li><li>컴퓨터와 할 때는 컴퓨터 칩이 바닥나면 다음 판에 새 컴퓨터가 100칩을 들고 앉아요. 내 칩이 바닥나거나 정한 판 수를 채우면 끝나요.</li><li>사람들과 할 때는 누구든 칩이 바닥나면 게임이 끝나요.</li></ul>
 <h3>사람들과 하기</h3>
 <ul><li>2~5명이 각자 휴대폰이나 PC로 해요. 빈자리는 컴퓨터가 앉아요.</li><li>내 칩을 그대로 가지고 앉고, 딴 칩과 잃은 칩이 내 칩에 바로 더해져요.</li><li>제한 시간이 지나면 자동으로 뽑거나 버려요. 두 번 이어지면 돌아올 때까지 컴퓨터가 대신 해요.</li></ul>
 <h3>내 칩</h3>
@@ -304,7 +304,7 @@ return{cover,claim,act}})();
 </script>
 <script>
 const $=i=>document.getElementById(i),KEY='hoola-v1',RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const SOLO=['나','곰 부장','여우 과장','부엉 차장','토끼 대리'],OC=['#ffc83d','#ff9a6b','#ff6fa0','#a9b8ff','#8fe3a8'];
+const SOLO=['나','곰 부장','여우 과장','부엉 차장','토끼 대리','고양이 주임','판다 이사','너구리 사원','돼지 사장'],OC=['#ffc83d','#ff9a6b','#ff6fa0','#a9b8ff','#8fe3a8'];
 let NAMES=SOLO,FACE=[0,1,2,3,4],NET=null,openAt=0,raceId=0;
 const KIND={hoola:'훌라!',out:'손 털기 승리!',stop:'스톱 성공!',bagaji:'스톱 바가지!',big:'대박!',small:'소박!',four:'7 네 장!',dry:'더미 끝, 점수 승부'};
 let opt={n:4,lv:1,rounds:5,stake:1,battle:0,snd:1,sort:0,tips:[1,0,0,0],vib:1,c4:0,tab:0,name:''},G=null,shown=[],sel=[],gen=0,busy=false,mood=[],ui='',cw=null,joined=false,fresh=0,rush=0,armAt=0,lastUi='',noClick=0;
@@ -339,9 +339,10 @@ const saveW=()=>{try{localStorage.setItem(WK,JSON.stringify(W));localStorage.set
 function earn(o){const m=mine();m.n++;for(const k in o)m[k]+=o[k];W.best=Math.max(W.best,chips());saveW();drawWal();push()}
 const refill=()=>earn({d:-sumOf('d')});
 /* 캐릭터 */
-const LOOK=[,{f:'#9a6238',l:'#d9a878',s:'#2f63c9'},{f:'#ee8a35',l:'#fff1dc',s:'#7b2d5e'},{f:'#6f6192',l:'#e9ddc9',s:'#a8392f'},{f:'#f6ece6',l:'#fff',s:'#e0a21b'}];
-function face(k,m){const{f,l,s}=LOOK[k],K='#2b1710';
-  const ear=k===1?`<circle cx="24" cy="27" r="12" fill="${f}"/><circle cx="76" cy="27" r="12" fill="${f}"/><circle cx="24" cy="27" r="6" fill="${l}"/><circle cx="76" cy="27" r="6" fill="${l}"/>`
+const LOOK=[,{f:'#9a6238',l:'#d9a878',s:'#2f63c9'},{f:'#ee8a35',l:'#fff1dc',s:'#7b2d5e'},{f:'#6f6192',l:'#e9ddc9',s:'#a8392f'},{f:'#f6ece6',l:'#fff',s:'#e0a21b'},{t:2,f:'#8d97a8',l:'#eef1f6',s:'#1f8a70'},{t:1,f:'#fdfaf4',l:'#fff',e:'#2b2a30',s:'#c8443a'},{t:1,f:'#8a6f5c',l:'#efe2d2',s:'#4a6fb5'},{t:2,f:'#f5a9b4',l:'#f5a9b4',s:'#3d3a63'}];
+function face(k,m){const kind=k,{f,l,s,e=LOOK[k].f}=LOOK[k],K='#2b1710';k=LOOK[k].t||k;
+  const more=kind===5?`<path d="M8 58l18 4M8 70l18-2M92 58l-18 4M92 70l-18-2" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`:kind===6?`<ellipse cx="35" cy="49" rx="10" ry="12" fill="#2b2a30" transform="rotate(18 35 49)"/><ellipse cx="65" cy="49" rx="10" ry="12" fill="#2b2a30" transform="rotate(-18 65 49)"/><circle cx="36" cy="48" r="6.5" fill="#fff"/><circle cx="64" cy="48" r="6.5" fill="#fff"/>`:kind===7?`<path d="M16 46Q34 34 50 48Q66 34 84 46Q80 62 64 58Q54 56 50 52Q46 56 36 58Q20 62 16 46" fill="#3f322b"/><circle cx="36" cy="48" r="7" fill="#fff"/><circle cx="64" cy="48" r="7" fill="#fff"/>`:'',snout=kind===8?'<ellipse cx="50" cy="60" rx="12" ry="8" fill="#e77f90"/><ellipse cx="46" cy="60" rx="2" ry="3" fill="#7a2f3d"/><ellipse cx="54" cy="60" rx="2" ry="3" fill="#7a2f3d"/>':'';
+  const ear=k===1?`<circle cx="24" cy="27" r="12" fill="${e}"/><circle cx="76" cy="27" r="12" fill="${e}"/><circle cx="24" cy="27" r="6" fill="${kind===6?e:l}"/><circle cx="76" cy="27" r="6" fill="${kind===6?e:l}"/>`
    :k===2?`<path d="M17 45 20 7 45 27zM83 45 80 7 55 27z" fill="${f}"/><path d="M23 32 24 16 35 26zM77 32 76 16 65 26z" fill="#4a2413"/>`
    :k===3?`<path d="M20 40 17 12 45 25zM80 40 83 12 55 25z" fill="${f}"/>`
    :`<ellipse cx="36" cy="5" rx="9" ry="28" fill="${f}"/><ellipse cx="66" cy="5" rx="9" ry="28" fill="${f}" transform="rotate(14 66 25)"/><ellipse cx="36" cy="7" rx="4" ry="19" fill="#f5a9a4"/><ellipse cx="66" cy="7" rx="4" ry="19" fill="#f5a9a4" transform="rotate(14 66 25)"/>`;
@@ -351,10 +352,10 @@ function face(k,m){const{f,l,s}=LOOK[k],K='#2b1710';
    +(m==='sad'?`<path d="M${lx-8} ${ey-7}l12-6M${rx+8} ${ey-7}l-12-6" stroke="${K}" stroke-width="3" stroke-linecap="round"/><path d="M${rx+7} ${ey+5}q6 9 0 12q-6-3 0-12" fill="#7cc8f2"/>`:'');
   const mask=k===1?`<ellipse cx="50" cy="63" rx="17" ry="13" fill="${l}"/>`:k===2?`<path d="M17 52Q34 50 50 62Q66 50 83 52Q76 82 50 82Q24 82 17 52" fill="${l}"/>`:k===3?`<circle cx="35" cy="48" r="16" fill="${l}"/><circle cx="65" cy="48" r="16" fill="${l}"/>`:`<circle cx="24" cy="61" r="7" fill="#f9c0ba"/><circle cx="76" cy="61" r="7" fill="#f9c0ba"/>`;
   const nose=k===3?`<path d="M44 55h12l-6 12z" fill="#f2a51c"/>`:`<ellipse cx="50" cy="58" rx="${k===1?6:4.5}" ry="${k===1?4.5:3.5}" fill="${k===4?'#e8817b':K}"/>`;
-  const my=k===3?73:66,mouth=m==='joy'?`<path d="M41 ${my-1}h18q-2 12-9 12t-9-12" fill="#8c2430"/>`:m==='sad'?`<path d="M42 ${my+6}q8-8 16 0" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`:`<path d="M43 ${my}q7 6 14 0" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`;
+  const my=k===3?73:kind===8?71:66,mouth=m==='joy'?`<path d="M41 ${my-1}h18q-2 12-9 12t-9-12" fill="#8c2430"/>`:m==='sad'?`<path d="M42 ${my+6}q8-8 16 0" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`:`<path d="M43 ${my}q7 6 14 0" fill="none" stroke="${K}" stroke-width="3" stroke-linecap="round"/>`;
   const wear=k===1?'<path d="M44 90l6-5 6 5-3 5 5 25H42l5-25z" fill="#ffc83d"/>':k===2?'<path d="M30 90q20 17 40 0" fill="none" stroke="#fff1c9" stroke-width="5" stroke-dasharray="1 7" stroke-linecap="round"/>':k===3?'<path d="M34 88l16 9 16-9v16l-16-7-16 7z" fill="#ffc83d"/>':'<path d="M35 84l15 14 15-14" fill="none" stroke="#fff" stroke-width="6"/>';
   const glass=k===3?`<g fill="none" stroke="#ffc83d" stroke-width="3"><circle cx="35" cy="48" r="13"/><circle cx="65" cy="48" r="13"/><path d="M48 47h4"/></g>`:'';
-  return`<svg viewBox="0 0 100 125" aria-hidden="true"><rect x="6" y="66" width="88" height="70" rx="18" fill="#4b2714"/><path d="M8 130Q8 84 50 82Q92 84 92 130z" fill="${s}"/>${wear}${ear}<ellipse cx="50" cy="51" rx="36" ry="33" fill="${f}"/>${mask}${eye}${nose}${mouth}${glass}</svg>`}
+  return`<svg viewBox="0 0 100 125" aria-hidden="true"><rect x="6" y="66" width="88" height="70" rx="18" fill="#4b2714"/><path d="M8 130Q8 84 50 82Q92 84 92 130z" fill="${s}"/>${wear}${ear}<ellipse cx="50" cy="51" rx="36" ry="33" fill="${f}"/>${mask}${more}${eye}${snout||nose}${mouth}${glass}</svg>`}
 /* 카드·칩 */
 const SU='♠♥♦♣',RK=[,'A',2,3,4,5,6,7,8,9,10,'J','Q','K'];
 const cardIn=c=>`<b>${RK[HE.rank(c)]}</b><u>${SU[HE.suit(c)]}\uFE0E</u><em>${SU[HE.suit(c)]}\uFE0E</em>`;
@@ -524,10 +525,10 @@ async function endRound(anim){const g=gen,R=G.res;ui='';mood=[];$('melds').style
     await wait(1500);b.remove();if(g!==gen)return;$('piles').style.opacity=.25;await payAnim();if(g!==gen)return;await wait(500);if(g!==gen)return}
   else{for(const r of R.rows)mood[r.p]=r.p===R.win?'joy':r.delta<0?'sad':'';shown=[...G.chips]}
   result()}
-function result(){const R=G.res,bust=G.chips.some(c=>c<=0),over=NET?NET.room.status==='ended':bust||opt.rounds<99&&G.round>=opt.rounds;
+function result(){const R=G.res,bust=NET?G.chips.some(c=>c<=0):G.chips[0]<=0,out=NET?[]:G.chips.map((c,p)=>p&&c<=0?p:0).filter(Boolean),over=NET?NET.room.status==='ended':bust||opt.rounds<99&&G.round>=opt.rounds;
   $('play').hidden=true;$('res').hidden=false;
   const list=[...R.rows].sort((a,b)=>b.delta-a.delta);
-  $('res').innerHTML=`<h2>${NAMES[R.win]} 승리, ${KIND[R.kind].replace('!','')}${R.bak>=0?' (땡큐박)':''}</h2><div>${list.map(r=>`<div class="rr${r.p===R.win?' w':''}"><span>${NAMES[r.p]}</span><span>${r.p===R.win?'칩을 받아요':r.why.join(', ')||'기본'}</span><span>${r.pts}점</span><span>${r.delta>0?'+':''}${r.delta}칩</span></div>`).join('')}</div><div class="foot"><button class="b p"${NET&&!over&&NET.room.seats[0].ready?' disabled':''}>${over?'최종 순위 보기':NET?readyL():'다음 판'}</button></div>`;
+  $('res').innerHTML=`<h2>${NAMES[R.win]} 승리, ${KIND[R.kind].replace('!','')}${R.bak>=0?' (땡큐박)':''}</h2><div>${list.map(r=>`<div class="rr${r.p===R.win?' w':''}"><span>${NAMES[r.p]}</span><span>${r.p===R.win?'칩을 받아요':(out.includes(r.p)?'칩 바닥, ':'')+(r.why.join(', ')||'기본')}</span><span>${r.pts}점</span><span>${r.delta>0?'+':''}${r.delta}칩</span></div>`).join('')}</div><div class="foot"><button class="b p"${NET&&!over&&NET.room.seats[0].ready?' disabled':''}>${over?'최종 순위 보기':NET?readyL():out.length?'새 컴퓨터 앉히고 다음 판':'다음 판'}</button></div>`;
   $('res').querySelector('.b').onclick=()=>over?final(bust):NET?nsend({t:'ready'}):nextRound();render()}
 const readyL=()=>{const h=NET.room.seats.filter(x=>x.kind==='human'&&!x.away),k=h.filter(x=>x.ready).length;return NET.room.seats[0].ready?`기다리는 중이에요 (${k}/${h.length}명 준비)`:h.length>1?`다음 판 준비 (${k}/${h.length}명)`:'다음 판'};
 function final(bust){const pf=G.chips.map((c,p)=>c-G.base[p]),r=pf.map((d,p)=>({p,d,c:G.chips[p]})).sort((a,b)=>b.d-a.d||a.p-b.p),my=r.findIndex(x=>pf[0]===x.d)+1;mood=pf.map(d=>d===r[0].d?'joy':d<0?'sad':'');
@@ -537,15 +538,19 @@ function final(bust){const pf=G.chips.map((c,p)=>c-G.base[p]),r=pf.map((d,p)=>({
 function confetti(){if(RM)return;for(let i=0;i<36;i++){const e=document.createElement('i');e.className='conf d'+[1,5,10,50][i%4];e.style.cssText=`left:${Math.random()*100}vw;--dx:${Math.random()*120-60}px;animation-delay:${Math.random()*.9}s`;document.body.append(e);setTimeout(()=>e.remove(),3700)}}
 function show(){$('menu').hidden=!!G;$('mark').style.opacity=1;$('res').hidden=true;$('play').hidden=!G;$('melds').style.opacity=$('piles').style.opacity=1}
 function reset(){gen++;busy=false;ui='';sel=[];mood=[];closeClaim();clearPot();$('fx').innerHTML='';rush=0;dragEnd?.();$('hand').innerHTML=''}
-async function newDeal(o){reset();const g=gen;G=HE.deal(o);G.base=o.base;rush=0;shown=[...G.chips];save();show();render();busy=true;await dealAnim();if(g!==gen)return;busy=false;step()}
+async function newDeal(o){reset();const g=gen;G=HE.deal(o);G.base=o.base;G.who=(o.who||SEAT).slice(0,o.n);G.joined=o.joined||0;seatWho();rush=0;shown=[...G.chips];save();show();render();busy=true;if(o.fresh?.length){snd('turn');for(const p of o.fresh)bubble(p,`${NAMES[p]} 왔어요!`,'',2200)}await dealAnim();if(g!==gen)return;busy=false;step()}
 const start=()=>{if(chips()<1)refill();const c=[chips(),...Array(opt.n-1).fill(START)];newDeal({n:opt.n,chips:c,base:[...c],stake:opt.stake,dealer:Math.random()*opt.n|0,round:1});pull()};
-const nextRound=()=>newDeal({n:G.n,chips:[chips(),...G.chips.slice(1)],base:G.base,stake:G.stake,dealer:G.res.win,round:G.round+1});
-function resume(){reset();fixSeat();shown=[...G.chips];show();joined=true;if(G.phase==='end')endRound(false);else step()}
-function quit(){if(NET)return netQuit();if(G&&G.phase==='end'&&!G.fin&&(G.chips.some(c=>c<=0)||opt.rounds<99&&G.round>=opt.rounds))earn({g:1,w:0});reset();G=null;save();shown=[];menu()}
+/* 칩이 바닥난 컴퓨터 자리에는 지금 앉아 있지 않은 새 컴퓨터가 100칩을 들고 앉음 → 내 칩이 남아 있는 한 계속할 수 있음 */
+function nextRound(){const c=[chips(),...G.chips.slice(1)],base=[...G.base],who=[...(G.who||SEAT)],gone=[...who],fresh=[];
+  for(let p=1;p<G.n;p++)if(c[p]<=0){const pool=SOLO.map((_,i)=>i).filter(i=>i&&!who.includes(i)&&!gone.includes(i)),k=pool[Math.random()*pool.length|0];who[p]=k;gone.push(k);c[p]=START;base[p]=START;fresh.push(p)}
+  newDeal({n:G.n,chips:c,base,who,fresh,joined:(G.joined||0)+fresh.length,stake:G.stake,dealer:G.res.win,round:G.round+1})}
+const SEAT=[0,1,2,3,4],seatWho=()=>{if(NET)return;FACE=G?.who||SEAT;NAMES=FACE.map(i=>SOLO[i])};
+function resume(){reset();seatWho();fixSeat();shown=[...G.chips];show();joined=true;if(G.phase==='end')endRound(false);else step()}
+function quit(){if(NET)return netQuit();NAMES=SOLO;FACE=SEAT;if(G&&G.phase==='end'&&!G.fin&&(G.chips[0]<=0||opt.rounds<99&&G.round>=opt.rounds))earn({g:1,w:0});reset();G=null;save();shown=[];menu()}
 function menu(saved){show();$('menu').hidden=false;$('play').hidden=true;const T=`<div class="set"><div class="seg" role="group" aria-label="상대">${['컴퓨터와','사람들과'].map((l,i)=>`<button data-tab="${i}" aria-pressed="${opt.tab===i}">${l}</button>`).join('')}</div></div>`;
   const tabs=()=>$('menu').querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(opt.tab===+b.dataset.tab)return;opt.tab=+b.dataset.tab;keepOpt();menu(saved)});
   if(opt.tab){$('menu').innerHTML=T+peopleHTML();tabs();peopleOn();return render()}
-  const S=[['n','인원',[[2,'2명'],[3,'3명'],[4,'4명'],[5,'5명']]],['lv','컴퓨터',[[0,'느긋해요'],[1,'보통'],[2,'고수']]],['rounds','판 수',[[5,'5판'],[10,'10판'],[99,'칩 바닥까지']]],['stake','판돈',[[1,'1칩'],[2,'2칩'],[5,'5칩']]],['battle','땡큐',[[0,'기다려 줌'],[1,'전투']]]];
+  const S=[['n','인원',[[2,'2명'],[3,'3명'],[4,'4명'],[5,'5명']]],['lv','컴퓨터',[[0,'느긋해요'],[1,'보통'],[2,'고수']]],['rounds','판 수',[[5,'5판'],[10,'10판'],[99,'계속하기']]],['stake','판돈',[[1,'1칩'],[2,'2칩'],[5,'5칩']]],['battle','땡큐',[[0,'기다려 줌'],[1,'전투']]]];
   $('menu').innerHTML=T+S.map(([k,t,o])=>`<div class="set"><span>${t}</span><div class="seg" role="group" aria-label="${t}">${o.map(([v,l])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${opt[k]===v}">${l}</button>`).join('')}</div></div>`).join('')+`<div class="go">${chips()<LOW?`<button class="b" id="fill">칩 채우기</button>`:''}${saved?'<button class="b g" id="cont">이어 하기</button>':''}<button class="b p" id="start">자리에 앉기</button></div>`;
   tabs();$('menu').querySelectorAll('.seg [data-k]').forEach(b=>b.onclick=()=>{opt[b.dataset.k]=+b.dataset.v;if(!saved)save();b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
   const keep={...opt};$('start').onclick=start;if($('fill'))$('fill').onclick=()=>{refill();snd('win');if(saved)saved.chips[0]=chips();menu(saved)};if(saved)$('cont').onclick=()=>{opt={...keep,snd:opt.snd,vib:opt.vib,c4:opt.c4,tips:opt.tips};G=saved;resume()};render()}
